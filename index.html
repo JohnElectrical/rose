@@ -248,10 +248,10 @@ function frame(now){
   $('glow').style.opacity=(sm(4,30,t)*(1-sm(DUR-8,DUR,el))*.95).toFixed(3);
   const dt=Math.min(.1,(now-last)/1000);last=now;const k=1-Math.pow(.02,dt/1.5);
   ms.x+=(mt.x-ms.x)*k;ms.y+=(mt.y-ms.y)*k;
-  const a=.06*t+ms.x*.45,sc=1+(1-Math.min(asp,1))*.45;
-  const Rd=(11-1.5*sm(0,40,t)-4*sm(58,72,t)+4.5*sm(72,84,t)+.5*sm(72,90,t))*sc;
-  const ty=.1+1.1*sm(40,66,t)-2.5*sm(72,88,t);
-  cam.position.set(Math.sin(a)*Rd,ty+.9+2.2*sm(36,64,t)+ms.y*.6+.4*sm(72,84,t),Math.cos(a)*Rd);
+  const oc=sm(6,52,t),a=6.2832*oc+.04*t+ms.x*.45,sc=1+(1-Math.min(asp,1))*.45;
+  const Rd=(11-1.5*sm(0,40,t)-4*sm(58,72,t)+4.5*sm(72,84,t)+.5*sm(72,90,t)+1.2*Math.sin(oc*6.2832))*sc;
+  const ty=-.9+1*sm(6,34,t)+1.1*sm(40,66,t)-2.5*sm(72,88,t);
+  cam.position.set(Math.sin(a)*Rd,ty+.9+2.2*sm(36,64,t)+1.4*Math.sin(oc*3.1416)+ms.y*.6+.4*sm(72,84,t),Math.cos(a)*Rd);
   cam.lookAt(0,ty,0);cam.updateMatrixWorld();
   if(mIn){tgt.set(0,ty,0);cam.getWorldDirection(fwd);pl.setFromNormalAndCoplanarPoint(fwd,tgt);rc.setFromCamera(mt,cam);
     if(rc.ray.intersectPlane(pl,hit))U.uMouse.value.copy(hit)}else U.uMouse.value.set(99,99,99);
