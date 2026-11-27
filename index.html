@@ -266,15 +266,22 @@ requestAnimationFrame(n=>{t0=n;last=n;frame(n)});
 let ac,master,fg,buf=null,src=null,playing=false,muted=false,vol=.7,loading=false,seeking=false;
 const gainOf=()=>muted?0:vol*vol;
 function b64buf(){const bin=atob(TRACK),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer}
+let useEl=false,ael=null;
 async function initAudio(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
   ac=new(window.AudioContext||window.webkitAudioContext)();
+  if(ac.resume)ac.resume();
   master=ac.createGain();master.gain.value=gainOf();fg=ac.createGain();fg.connect(master);master.connect(ac.destination);
-  buf=await new Promise((res,rej)=>ac.decodeAudioData(b64buf(),res,rej));
+  try{const ub=ac.createBuffer(1,1,22050),us=ac.createBufferSource();us.buffer=ub;us.connect(ac.destination);us.start(0)}catch(e){}
+  try{buf=await new Promise((res,rej)=>{const p=ac.decodeAudioData(b64buf(),res,rej);if(p&&p.catch)p.catch(rej)})}
+  catch(e){useEl=true;ael=new Audio(URL.createObjectURL(new Blob([b64buf()],{type:'audio/mpeg'})));ael.preload='auto'}
 }
-function stopSrc(){if(src){try{src.stop()}catch(e){}try{src.disconnect()}catch(e){}src=null}}
-function startSrc(){stopSrc();const T=animT();if(!buf||T>=Math.min(DUR,buf.duration)-.5)return;
+function stopSrc(){if(ael)ael.pause();if(src){try{src.stop()}catch(e){}try{src.disconnect()}catch(e){}src=null}}
+function startSrc(){stopSrc();const T=animT();
+  if(useEl){if(T<DUR-.5){try{ael.currentTime=T}catch(e){}ael.volume=gainOf();ael.play().catch(()=>{})}return}
+  if(!buf||T>=Math.min(DUR,buf.duration)-.5)return;
   src=ac.createBufferSource();src.buffer=buf;src.connect(fg);src.start(0,T)}
-setInterval(()=>{if(fg)fg.gain.setTargetAtTime(1-sm(DUR-8,DUR,animT()),ac.currentTime,.1);
+setInterval(()=>{if(ael)ael.volume=Math.max(0,Math.min(1,gainOf()*(1-sm(DUR-8,DUR,animT()))));if(fg)fg.gain.setTargetAtTime(1-sm(DUR-8,DUR,animT()),ac.currentTime,.1);
   $('restart').classList.toggle('hint',animT()>=DUR)},250);
 
 /* ---------- controls ---------- */
@@ -294,7 +301,7 @@ pi.onclick=async()=>{
   if(!playing){playing=true;startSrc()}else{playing=false;stopSrc()}
   ui();
 };
-function setGain(){if(master)master.gain.setTargetAtTime(gainOf(),ac.currentTime,.05)}
+function setGain(){if(ael)ael.volume=gainOf();if(master)master.gain.setTargetAtTime(gainOf(),ac.currentTime,.05)}
 $('vol').oninput=e=>{vol=+e.target.value;if(vol>0&&muted)muted=false;setGain();ui()};
 $('mute').onclick=()=>{muted=!muted;setGain();ui()};
 $('restart').onclick=()=>{t0=performance.now();if(playing)startSrc()};
