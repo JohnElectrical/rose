@@ -32,6 +32,9 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;bac
 #restart.hint{animation:pulse 2.4s ease-in-out infinite;color:var(--white)}
 #rot{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(3,4,10,.94);color:var(--mist);font-size:15px;letter-spacing:.02em;text-align:center}
 #rot.on{display:flex}
+#start{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:78px;height:78px;border:1px solid rgba(184,216,234,.45);color:var(--white);animation:pulse 2.6s ease-in-out infinite}
+#start svg{width:30px;height:30px;margin-left:3px}
+#start.off{display:none}
 #rot svg{width:54px;height:54px;fill:none;stroke:var(--blue);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;animation:turn 3.2s ease-in-out infinite}
 @keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media(max-height:500px){#bar{bottom:calc(6px + env(safe-area-inset-bottom,0px))}#seekw{bottom:calc(50px + env(safe-area-inset-bottom,0px))}}
@@ -40,6 +43,7 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;bac
 </style></head><body>
 <canvas id="c"></canvas><div id="glow"></div>
 <div id="seekw"><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Timeline"></div>
+<button id="start" aria-label="Start"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></button>
 <div id="rot"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18.5h2"/></svg><div>Please rotate your phone to landscape</div></div>
 <div id="bar">
 <button id="play" class="hint" aria-label="Play music"><svg viewBox="0 0 24 24"><path id="pi" d="M8 5l11 7-11 7z"/></svg></button>
@@ -236,10 +240,11 @@ document.addEventListener('pointerleave',()=>{mIn=false});
 
 /* ---------- timeline ---------- */
 let t0=performance.now(),last=t0,fwd=new THREE.Vector3(),pl=new THREE.Plane(),rc=new THREE.Raycaster(),tgt=new THREE.Vector3(),hit=new THREE.Vector3();
-const animT=()=>Math.min(DUR,(performance.now()-t0)/1000);
+let started=false;
+const animT=()=>started?Math.min(DUR,(performance.now()-t0)/1000):0;
 function frame(now){
   requestAnimationFrame(frame);
-  const el=(now-t0)/1000,t=Math.min(DUR,el);
+  const el=started?(now-t0)/1000:0,t=Math.min(DUR,el);
   U.uTime.value=el;
   U.uAmb.value=sm(0,7,t);
   U.uForm.value=sm(0,1,(t-6)/34)*1.05;
@@ -287,7 +292,7 @@ setInterval(()=>{if(ael)ael.volume=Math.max(0,Math.min(1,gainOf()*(1-sm(DUR-8,DU
 /* ---------- controls ---------- */
 const pi=$('play'),eq=$('eq'),seek=$('seek'),rot=$('rot');
 const PLAY='M8 5l11 7-11 7z',PAUSE='M8 5v14M16 5v14';
-function ui(){$('pi').setAttribute('d',playing?PAUSE:PLAY);pi.setAttribute('aria-label',playing?'Pause music':'Play music');
+function ui(){$('start').classList.toggle('off',started);$('pi').setAttribute('d',playing?PAUSE:PLAY);pi.setAttribute('aria-label',playing?'Pause music':'Play music');
   eq.classList.toggle('on',playing&&!muted);$('mw').style.opacity=muted?0:1;$('mute').setAttribute('aria-label',muted?'Unmute':'Mute')}
 function lockLand(){}
 function goFull(){const d=document,e=d.documentElement;
@@ -296,16 +301,17 @@ function goFull(){const d=document,e=d.documentElement;
 pi.onclick=async()=>{
   pi.classList.remove('hint');
   
-  if(!ac){if(loading)return;loading=true;try{await initAudio()}catch(e){loading=false;ac=null;return}loading=false}
-  if(ac.state==='suspended')await ac.resume();
-  if(!playing){playing=true;startSrc()}else{playing=false;stopSrc()}
+  if(ac&&ac.resume)ac.resume();await boot();
+  if(!ac){if(!started){started=true;t0=performance.now();ui()}return}
+  try{if(ac.state==='suspended')await ac.resume()}catch(e){}
+  if(!playing){userPaused=false;if(!started){started=true;t0=performance.now()}playing=true;startSrc()}else{userPaused=true;playing=false;stopSrc()}
   ui();
 };
 function setGain(){if(ael)ael.volume=gainOf();if(master)master.gain.setTargetAtTime(gainOf(),ac.currentTime,.05)}
 $('vol').oninput=e=>{vol=+e.target.value;if(vol>0&&muted)muted=false;setGain();ui()};
 $('mute').onclick=()=>{muted=!muted;setGain();ui()};
 $('restart').onclick=()=>{t0=performance.now();if(playing)startSrc()};
-seek.addEventListener('input',()=>{seeking=true;const v=seek.value/1000;seek.style.setProperty('--p',v*100+'%');t0=performance.now()-v*DUR*1000});
+seek.addEventListener('input',()=>{if(!started){seek.value=0;return}seeking=true;const v=seek.value/1000;seek.style.setProperty('--p',v*100+'%');t0=performance.now()-v*DUR*1000});
 seek.addEventListener('change',()=>{seeking=false;if(playing)startSrc()});
 $('fs').onclick=()=>{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else goFull()};
 let rotOff=false;
@@ -313,5 +319,14 @@ function chkRot(){}
 
 addEventListener('resize',chkRot);addEventListener('orientationchange',()=>{rotOff=false;setTimeout(chkRot,150)});
 chkRot();ui();
+let audioReady=null,userPaused=false;
+function boot(){if(!audioReady)audioReady=initAudio().catch(()=>{});return audioReady}
+function kick(){if(playing||userPaused||!ac)return;Promise.resolve(ac.resume&&ac.resume()).catch(()=>{}).then(()=>{
+  if(ac.state==='running'&&!playing&&!userPaused&&(buf||ael)){playing=true;startSrc();ui();pi.classList.remove('hint')}})}
+boot();
+$('start').onclick=()=>pi.onclick();
+const wake=e=>{if(playing||userPaused)return;if(e.target&&e.target.closest&&e.target.closest('#bar,#seekw'))return;
+  if(ac&&ac.resume)ac.resume();boot().then(kick)};
+
 })();
 </script></body></html>
