@@ -222,8 +222,8 @@ function updateText(t,el){
   if(key!==tKey){
     const b=tcache[idx+(asp<1?'p':'l')]||(tcache[idx+(asp<1?'p':'l')]=buildText(idx));
     aTa.set(b.out);aTattr.needsUpdate=true;
-    const hh=tHalfH,hw=hh*asp,sc=Math.min(hw*2*.92/b.wrapW,hh*2*.4/(b.lines*b.lh));
-    TU.uScale.value=sc;TU.uHalf.value.set(hw,hh);TU.uY.value=-hh*.32;
+    const hh=tHalfH,hw=hh*asp,sc=Math.min(hw*2*.92/b.wrapW,hh*2*(asp<1?.36:.4)/(b.lines*b.lh));
+    TU.uScale.value=sc;TU.uHalf.value.set(hw,hh);TU.uY.value=-hh*(asp<1?.24:.32);
     TU.uSize.value=Math.min(3.5,Math.max(1.1,sc*1.6*innerHeight/(2*hh)));tKey=key;
   }
   TU.uT.value=(t-SEG[idx].a)/SEG[idx].d;TU.uTime.value=el;TU.uFade.value=1-sm(DUR-6,DUR,el);
@@ -248,7 +248,7 @@ function frame(now){
   $('glow').style.opacity=(sm(4,30,t)*(1-sm(DUR-8,DUR,el))*.95).toFixed(3);
   const dt=Math.min(.1,(now-last)/1000);last=now;const k=1-Math.pow(.02,dt/1.5);
   ms.x+=(mt.x-ms.x)*k;ms.y+=(mt.y-ms.y)*k;
-  const a=.06*t+ms.x*.45,sc=1+(1-Math.min(asp,1))*.9;
+  const a=.06*t+ms.x*.45,sc=1+(1-Math.min(asp,1))*.45;
   const Rd=(11-1.5*sm(0,40,t)-4*sm(58,72,t)+4.5*sm(72,84,t)+.5*sm(72,90,t))*sc;
   const ty=.1+1.1*sm(40,66,t)-2.5*sm(72,88,t);
   cam.position.set(Math.sin(a)*Rd,ty+.9+2.2*sm(36,64,t)+ms.y*.6+.4*sm(72,84,t),Math.cos(a)*Rd);
@@ -282,13 +282,13 @@ const pi=$('play'),eq=$('eq'),seek=$('seek'),rot=$('rot');
 const PLAY='M8 5l11 7-11 7z',PAUSE='M8 5v14M16 5v14';
 function ui(){$('pi').setAttribute('d',playing?PAUSE:PLAY);pi.setAttribute('aria-label',playing?'Pause music':'Play music');
   eq.classList.toggle('on',playing&&!muted);$('mw').style.opacity=muted?0:1;$('mute').setAttribute('aria-label',muted?'Unmute':'Mute')}
-function lockLand(){try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}
+function lockLand(){}
 function goFull(){const d=document,e=d.documentElement;
   const r=e.requestFullscreen?e.requestFullscreen():(e.webkitRequestFullscreen&&e.webkitRequestFullscreen());
   if(r&&r.then)r.then(lockLand).catch(()=>{});else lockLand()}
 pi.onclick=async()=>{
   pi.classList.remove('hint');
-  if(mobile&&!document.fullscreenElement&&!playing&&!ac)goFull();
+  
   if(!ac){if(loading)return;loading=true;try{await initAudio()}catch(e){loading=false;ac=null;return}loading=false}
   if(ac.state==='suspended')await ac.resume();
   if(!playing){playing=true;startSrc()}else{playing=false;stopSrc()}
@@ -302,7 +302,7 @@ seek.addEventListener('input',()=>{seeking=true;const v=seek.value/1000;seek.sty
 seek.addEventListener('change',()=>{seeking=false;if(playing)startSrc()});
 $('fs').onclick=()=>{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else goFull()};
 let rotOff=false;
-function chkRot(){rot.classList.toggle('on',matchMedia('(pointer:coarse)').matches&&innerHeight>innerWidth)}
+function chkRot(){}
 
 addEventListener('resize',chkRot);addEventListener('orientationchange',()=>{rotOff=false;setTimeout(chkRot,150)});
 chkRot();ui();
